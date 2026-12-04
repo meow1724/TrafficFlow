@@ -50,6 +50,11 @@ void reset_state(Vehicles& v);
 // so traffic must cross the middle. Routes use A* on free-flow costs.
 Vehicles make_vehicles(const Graph& g, int32_t cols, int32_t n, int32_t depart_window, uint32_t seed);
 
+// Same demand model, but builds only `pool_size` distinct routes and lets vehicles share
+// them. Much faster for large vehicle counts. Demand is concentrated on pool_size
+// origin-destination pairs, so document that as a simplification.
+Vehicles make_vehicles_pooled(const Graph& g, int32_t cols, int32_t n, int32_t depart_window, uint32_t seed, int32_t pool_size);
+
 // The three phases of one step (CPU reference implementation).
 void count_vehicles(const Vehicles& v, std::vector<int32_t>& counts);
 void compute_edge_speeds(const Graph& g, const std::vector<int32_t>& counts, const SimParams& p, std::vector<float>& edge_speed);

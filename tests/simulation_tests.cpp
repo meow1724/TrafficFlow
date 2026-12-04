@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <numeric>
+#include <set>
+#include <algorithm>
 
 #include "graph.hpp"
 #include "simulation.hpp"
@@ -102,4 +104,19 @@ TEST(Simulation, RejectsBadInput) {
     Graph g = make_grid(10, 10, 1);
     EXPECT_THROW(make_vehicles(g, 7, 10, 10, 1), std::invalid_argument);  // 100 % 7 != 0
     EXPECT_THROW(make_vehicles(g, 2, 10, 10, 1), std::invalid_argument);
+}
+
+TEST(Simulation, PooledVehiclesShareRoutes) {
+    Graph g = make_grid(20, 20, 3);
+    Vehicles v = make_vehicles_pooled(g, 20, 500, 50, 5, 10);
+    std::set<int32_t> distinct(v.route_start.begin(), v.route_start.end());
+    EXPECT_LE(distinct.size(), 10u);
+    EXPECT_GE(distinct.size(), 1u);
+    run_to_completion(g, v, 50000);
+    EXPECT_EQ(std::count(v.status.begin(), v.status.end(), DONE), 500);
+
+    Vehicles w = make_vehicles_pooled(g, 20, 500, 50, 5, 10);
+    EXPECT_EQ(v.route_edges, w.route_edges);                    // deterministic
+    EXPECT_NO_THROW(make_vehicles_pooled(g, 20, 3, 5, 1, 100)); // pool larger than n is fine
+    EXPECT_THROW(make_vehicles_pooled(g, 20, 3, 5, 1, 0), std::invalid_argument);
 }

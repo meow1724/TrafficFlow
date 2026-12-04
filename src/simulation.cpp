@@ -61,6 +61,57 @@ Vehicles make_vehicles(const Graph& g, int32_t cols, int32_t n, int32_t window, 
     return v;
 }
 
+Vehicles make_vehicles_pooled(const Graph& g, int32_t cols, int32_t n, int32_t window, uint32_t seed, int32_t pool_size) {
+    if (cols < 3 || g.num_nodes % cols != 0)
+        throw std::invalid_argument("cols must be >= 3 and divide num_nodes");
+    if (n < 0) throw std::invalid_argument("negative vehicle count");
+    if (pool_size < 1) throw std::invalid_argument("pool_size must be >= 1");
+
+    const int32_t rows = g.num_nodes / cols;
+    const int32_t third = cols / 3;
+    const int32_t pool = std::min(pool_size, n);
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<int32_t> row_d(0, rows - 1);
+    std::uniform_int_distribution<int32_t> src_col(0, third - 1);
+    std::uniform_int_distribution<int32_t> dst_col(cols - third, cols - 1);
+    std::uniform_int_distribution<int32_t> dep_d(0, std::max(0, window - 1));
+    std::uniform_int_distribution<int32_t> pool_d(0, std::max(0, pool - 1));
+
+    const auto cost = free_flow_costs(g);
+    const float vmax = max_free_speed(g);
+
+    Vehicles v;
+    v.n = n;
+    v.depart_step.resize(n);
+    v.route_start.resize(n);
+    v.route_len.resize(n);
+
+    // 1) Build the shared routes.
+    std::vector<int32_t> pool_start(pool), pool_len(pool);
+    for (int32_t k = 0; k < pool; ++k) {
+        int32_t sr = row_d(rng);   // separate statements: fixed evaluation order
+        int32_t sc = src_col(rng);
+        int32_t dr = row_d(rng);
+        int32_t dc = dst_col(rng);
+        Route r = astar(g, cost, sr * cols + sc, dr * cols + dc, vmax);
+        if (!r.found) throw std::runtime_error("no route found for a pool entry");
+        pool_start[k] = static_cast<int32_t>(v.route_edges.size());
+        pool_len[k] = static_cast<int32_t>(r.edges.size());
+        v.route_edges.insert(v.route_edges.end(), r.edges.begin(), r.edges.end());
+    }
+
+    // 2) Every vehicle picks a departure time and one pooled route.
+    for (int32_t i = 0; i < n; ++i) {
+        int32_t dep = dep_d(rng);
+        int32_t k = pool_d(rng);
+        v.depart_step[i] = dep;
+        v.route_start[i] = pool_start[k];
+        v.route_len[i] = pool_len[k];
+    }
+    reset_state(v);
+    return v;
+}
+
 // ---- Phase 1: how many active vehicles are on each road? ----
 void count_vehicles(const Vehicles& v, std::vector<int32_t>& counts) {
     std::fill(counts.begin(), counts.end(), 0);

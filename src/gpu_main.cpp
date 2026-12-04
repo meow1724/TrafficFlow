@@ -31,7 +31,8 @@ int run(int argc, char** argv) {
         std::printf("No CUDA GPU found. In Colab: Runtime > Change runtime type > T4 GPU.\n");
         return 2;
     }
-    std::printf("GPU: %s\n", gpu_info().c_str());
+    const double ctx_ms = gpu_init_ms();
+    std::printf("GPU: %s | CUDA context init %.1f ms (one-time, excluded from timings)\n", gpu_info().c_str(), ctx_ms);
 
     Graph g = make_grid(rows, cols, 42);
     SimParams p;
@@ -98,7 +99,7 @@ int run(int argc, char** argv) {
     std::printf("Speedup, end-to-end      : %10.2fx\n", cpu_ms / e2e_ms);
     std::printf("Throughput CPU           : %10.0f vehicle-steps/ms\n", work / cpu_ms);
     std::printf("Throughput GPU (compute) : %10.0f vehicle-steps/ms\n", work / gpu_ms);
-    std::printf("CSV,%d,%d,%.3f,%.3f,%.3f,%.3f\n", n, steps, cpu_ms, gpu_ms, up_ms, download_ms);
+    std::printf("CSV,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n", n, steps, cpu_ms, gpu_ms, up_ms, download_ms, ctx_ms);
     return same ? 0 : 1;
 }
 }  // namespace

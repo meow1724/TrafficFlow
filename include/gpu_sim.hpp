@@ -9,6 +9,7 @@
 
 bool gpu_available();       // true if a CUDA device is usable
 std::string gpu_info();     // name, memory, compute capability, CUDA runtime version
+double gpu_init_ms();       // creates the CUDA context now and returns how long that took
 
 // GPU twin of step_cpu(). Static data is uploaded once in the constructor and all
 // dynamic state stays on the GPU between steps.

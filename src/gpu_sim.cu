@@ -153,6 +153,13 @@ std::string gpu_info() {
     return buf;
 }
 
+double gpu_init_ms() {
+    const auto t0 = std::chrono::steady_clock::now();
+    CUDA_CHECK(cudaFree(nullptr));   // forces context creation
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+        .count();
+}
+
 GpuSim::GpuSim(const Graph& g, const Vehicles& v, const SimParams& p) : impl_(new Impl) {
     Impl& d = *impl_;
     const size_t n = static_cast<size_t>(v.n);

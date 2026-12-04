@@ -21,6 +21,9 @@ target_link_libraries(simulate PRIVATE trafficflow_core)
 add_executable(reroute_experiment src/reroute_main.cpp)
 target_link_libraries(reroute_experiment PRIVATE trafficflow_core)
 
+add_executable(make_snapshots src/snapshot_main.cpp)
+target_link_libraries(make_snapshots PRIVATE trafficflow_core)
+
 # ---------------- GoogleTest ----------------
 include(FetchContent)
 FetchContent_Declare(googletest
@@ -61,6 +64,10 @@ if(TF_ENABLE_CUDA AND CMAKE_CUDA_COMPILER)
   add_executable(cuda_tests tests/cuda_tests.cpp)
   target_link_libraries(cuda_tests PRIVATE trafficflow_gpu GTest::gtest_main)
   gtest_discover_tests(cuda_tests)
+
+  add_executable(bench_count benchmarks/bench_count.cu)
+  target_include_directories(bench_count PRIVATE include)
+  target_link_libraries(bench_count PRIVATE CUDA::cudart)
 else()
   message(STATUS "CUDA not available: building CPU-only (this is the automatic fallback)")
 endif()

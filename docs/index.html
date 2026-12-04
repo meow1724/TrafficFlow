@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrafficFlow demo</title>
+<link rel="icon" href="data:,">
+<style>
+  body{margin:0;background:#0f1115;color:#e6e6e6;font:14px system-ui,sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:0 0 6px} h3{margin:8px 0}
+  #summary{color:#b8bec6;margin:4px 0 8px}
+  .legend span.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 14px}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .panel{flex:1 1 360px}
+  canvas{width:100%;aspect-ratio:1;background:#0b0d10;border-radius:8px;display:block}
+  .stats{display:flex;justify-content:space-between;margin-top:6px;color:#9aa0a6;
+         font-variant-numeric:tabular-nums}
+  .controls{display:flex;gap:12px;align-items:center;margin:14px 0}
+  input[type=range]{flex:1}
+  button,select{background:#1d2128;color:#e6e6e6;border:1px solid #333;border-radius:6px;padding:6px 12px}
+  small{color:#7d838b}
+</style>
+</head>
+<body>
+<main>
+  <h1>TrafficFlow: static routing vs congestion-aware rerouting</h1>
+  <div id="summary">Loading…</div>
+  <div class="legend">Road load:
+    <span class="sw" style="background:#2ecc71"></span>low
+    <span class="sw" style="background:#f1c40f"></span>moderate
+    <span class="sw" style="background:#e67e22"></span>high
+    <span class="sw" style="background:#e74c3c"></span>severe
+    <span class="sw" style="background:#fff"></span>vehicle (sample)
+  </div>
+  <div class="row">
+    <div class="panel"><h3 id="n0"></h3><canvas id="c0" width="700" height="700"></canvas>
+      <div class="stats" id="s0"></div></div>
+    <div class="panel"><h3 id="n1"></h3><canvas id="c1" width="700" height="700"></canvas>
+      <div class="stats" id="s1"></div></div>
+  </div>
+  <div class="controls">
+    <button id="play">Pause</button>
+    <input id="slider" type="range" min="0" max="0" value="0">
+    <select id="speed"><option value="5">slow</option><option value="12" selected>normal</option>
+      <option value="25">fast</option></select>
+  </div>
+  <small>CPU simulation of a 40×40 synthetic grid; every road is drawn once per direction.
+  Both panels use the same vehicles and start times.</small>
+</main>
+<script>
+const COLORS = ['#2ecc71', '#f1c40f', '#e67e22', '#e74c3c'];
+const W = 700, PAD = 24;
+const $ = id => document.getElementById(id);
+const ctx = [$('c0').getContext('2d'), $('c1').getContext('2d')];
+let data, S, P, E, frame = 0, maxF = 0, timer = null, playing = true;
+
+function init(d) {
+  data = d;
+  S = (W - 2 * PAD) / d.size;
+  E = d.edges.length;
+  P = new Float32Array(E * 4);
+  d.edges.forEach((e, i) => { for (let k = 0; k < 4; k++) P[4 * i + k] = e[k] * S + PAD; });
+  maxF = Math.max(...d.runs.map(r => r.frames.length));
+  $('slider').max = maxF - 1;
+  const [a, b] = d.runs;
+  const change = 100 * (b.avg / a.avg - 1);
+  $('summary').textContent =
+    `Average trip: ${a.avg.toFixed(0)} s (static) vs ${b.avg.toFixed(0)} s (congestion-aware), ` +
+    `${change >= 0 ? '+' : ''}${change.toFixed(1)}%. Finished ${b.finished}/${a.finished + 0} ` +
+    `vs ${a.finished} vehicles.`.replace(`${b.finished}/${a.finished + 0} vs ${a.finished} vehicles.`,
+    `${a.finished} (static) and ${b.finished} (rerouted) vehicles.`);
+  $('n0').textContent = a.name; $('n1').textContent = b.name;
+  start();
+  render();
+}
+
+function draw(k) {
+  const run = data.runs[k], f = run.frames[Math.min(frame, run.frames.length - 1)], g = ctx[k];
+  g.clearRect(0, 0, W, W);
+  const cols = data.size / 100 + 1, third = Math.floor(cols / 3);
+  const x0 = PAD - 8, x1 = PAD + (third - 1) * 100 * S + 8;
+  const x2 = PAD + (cols - third) * 100 * S - 8, x3 = PAD + data.size * S + 8;
+  g.fillStyle = 'rgba(80,140,255,0.10)'; g.fillRect(x0, 0, x1 - x0, W);
+  g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x2, 0, x3 - x2, W);
+  g.fillStyle = '#7d838b'; g.font = '13px system-ui';
+  g.fillText('start zone', x0 + 4, 16); g.fillText('destination zone', x2 + 4, 16);
+  g.lineWidth = 3; g.lineCap = 'round';
+  for (let lv = 0; lv < 4; lv++) {
+    g.beginPath();
+    for (let e = 0; e < E; e++) {
+      if (f.lv.charCodeAt(e) - 48 === lv) { const o = 4 * e; g.moveTo(P[o], P[o + 1]); g.lineTo(P[o + 2], P[o + 3]); }
+    }
+    g.strokeStyle = COLORS[lv]; g.stroke();
+  }
+  g.fillStyle = '#fff';
+  const xy = f.xy;
+  for (let i = 0; i < xy.length; i += 2) g.fillRect(xy[i] * S + PAD - 2.5, xy[i + 1] * S + PAD - 2.5, 5, 5);
+  $('s' + k).innerHTML = `<span>step ${f.t}</span><span>active ${f.a}</span>` +
+    `<span>done ${f.d}</span><span>avg speed ${f.v.toFixed(1)} m/s</span>`;
+}
+
+function render() { draw(0); draw(1); $('slider').value = frame; }
+function tick() { frame = (frame + 1) % maxF; render(); }
+function start() { clearInterval(timer); if (playing) timer = setInterval(tick, 1000 / +$('speed').value); }
+
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; start(); };
+$('speed').onchange = start;
+$('slider').oninput = e => { frame = +e.target.value; render(); };
+
+fetch('data.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(init)
+  .catch(() => { $('summary').textContent =
+    'Could not load data.json. Locally, run "python3 -m http.server" inside docs/ and open localhost:8000.'; });
+</script>
+</body>
+</html>

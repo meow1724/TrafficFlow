@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(trafficflow_core src/graph.cpp)
+add_library(trafficflow_core src/graph.cpp src/routing.cpp)
 target_include_directories(trafficflow_core PUBLIC include)
 
 add_executable(trafficflow src/main.cpp)
@@ -18,7 +18,7 @@ FetchContent_Declare(googletest
   URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip)
 FetchContent_MakeAvailable(googletest)
 enable_testing()
-add_executable(tests tests/graph_tests.cpp)
+add_executable(tests tests/graph_tests.cpp tests/routing_tests.cpp)
 target_link_libraries(tests PRIVATE trafficflow_core GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(tests)

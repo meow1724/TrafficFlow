@@ -1,0 +1,8 @@
+[uniform] n=1000000
+  global atomics     : 0.0573 ms  (correct: yes)
+  warp-aggregated    : 0.0610 ms  (correct: yes)
+  ratio atomics/warp : 0.94x
+[hotspot] n=1000000
+  global atomics     : 0.2983 ms  (correct: yes)
+  warp-aggregated    : 0.1290 ms  (correct: yes)
+  ratio atomics/warp : 2.31x

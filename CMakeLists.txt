@@ -9,7 +9,7 @@ endif()
 option(TF_ENABLE_CUDA "Build the CUDA backend if a CUDA toolkit is found" ON)
 
 # ---------------- CPU core (always built) ----------------
-add_library(trafficflow_core src/graph.cpp src/routing.cpp src/simulation.cpp)
+add_library(trafficflow_core src/graph.cpp src/routing.cpp src/simulation.cpp src/rerouting.cpp)
 target_include_directories(trafficflow_core PUBLIC include)
 
 add_executable(trafficflow src/main.cpp)
@@ -17,6 +17,9 @@ target_link_libraries(trafficflow PRIVATE trafficflow_core)
 
 add_executable(simulate src/sim_main.cpp)
 target_link_libraries(simulate PRIVATE trafficflow_core)
+
+add_executable(reroute_experiment src/reroute_main.cpp)
+target_link_libraries(reroute_experiment PRIVATE trafficflow_core)
 
 # ---------------- GoogleTest ----------------
 include(FetchContent)
@@ -26,7 +29,8 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 include(GoogleTest)
 
-add_executable(tests tests/graph_tests.cpp tests/routing_tests.cpp tests/simulation_tests.cpp)
+add_executable(tests tests/graph_tests.cpp tests/routing_tests.cpp
+                     tests/simulation_tests.cpp tests/rerouting_tests.cpp)
 target_link_libraries(tests PRIVATE trafficflow_core GTest::gtest_main)
 gtest_discover_tests(tests)
 

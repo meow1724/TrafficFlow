@@ -70,7 +70,7 @@ Graph make_grid(int32_t rows, int32_t cols, uint32_t seed) {
     const float local_speed = 10.0f;       // m/s (~36 km/h)
     const float arterial_speed = 20.0f;    // m/s (~72 km/h)
     std::mt19937 rng(seed);
-    std::uniform_real_distribution<float> cap_dist(20.0f, 60.0f);
+    std::uniform_real_distribution<float> cap_dist(5.0f, 15.0f);
 
     auto id = [cols](int32_t r, int32_t c) { return r * cols + c; };
 
@@ -86,7 +86,7 @@ Graph make_grid(int32_t rows, int32_t cols, uint32_t seed) {
         float cap = arterial ? 100.0f : cap_dist(rng);
         float spd = arterial ? arterial_speed : local_speed;
         edges.push_back({a, b, spacing, cap, spd});
-        cap = arterial ? 100.0f : cap_dist(rng);
+        cap = arterial ? 25.0f : cap_dist(rng);
         edges.push_back({b, a, spacing, cap, spd});
     };
 
